@@ -1,7 +1,7 @@
 import sqlite3
 
-def connect():
-    db = db or os.getenv("DB_PATH", "currencies.db")
+# create the tables if they do not exist yet (called once when the app starts)
+def init_db(db: str):
     with sqlite3.connect(db) as conn:
         cur = conn.cursor()
         # Create the currencies table:

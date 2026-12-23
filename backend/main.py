@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from backend import db
 import os
+from pathlib import Path
 
 app = FastAPI()
 
@@ -14,7 +15,9 @@ app.add_middleware(
 )
 
 
-DB_PATH = os.getenv("DB_PATH", "currencies.db")
+# default: backend/currencies.db, no matter which folder the app is started from
+DB_PATH = os.getenv("DB_PATH", str(Path(__file__).resolve().parent / "currencies.db"))
+db.init_db(DB_PATH)
 
 
 # convert one currency to another one
