@@ -224,13 +224,34 @@ def deposit(user_id: int, currency: str, amount: float):
 @app.post("/withdrawal", tags=["wallets"])
 def withdrawal(user_id: int, currency: str, amount: float):
     currency = currency.upper()
-    if db.withdrawal_from_wallet(DB_PATH, user_id, currency, amount):
-        return {"user's wallet": db.get_wallet(DB_PATH, user_id)}
+    if amount <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid amount"
+        )
+    if not db.user_exists(DB_PATH, user_id):
+        raise HTTPException(
+            status_code=404,
+            detail="User does not exist"
+        )
+    if db.get_rate(DB_PATH, currency) is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid currency"
+        )
 
-    raise HTTPException(
-        status_code=400,
-        detail="DB error"
-    )
+    withdrawn = db.withdrawal_from_wallet(DB_PATH, user_id, currency, amount)
+    if withdrawn is None:
+        raise HTTPException(
+            status_code=500,
+            detail="DB error"
+        )
+    if not withdrawn:
+        raise HTTPException(
+            status_code=400,
+            detail="Insufficient funds"
+        )
+    return {"user's wallet": db.get_wallet(DB_PATH, user_id)}
 
 # convert in wallet
 @app.post("/convert_in_wallet", tags=["wallets"])

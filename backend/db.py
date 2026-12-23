@@ -200,15 +200,14 @@ def withdrawal_from_wallet(db: str, user_id: int, currency: str, amount: float):
         with sqlite3.connect(db) as conn:
             conn.execute("PRAGMA foreign_keys = ON;")
             cur = conn.cursor()
+            # only subtract if the wallet has enough money (check and update in one statement)
             cur.execute(
-                "UPDATE wallets SET currency_amount = currency_amount - ? WHERE user_id = ? AND currency_code = ?",
-                (amount, user_id, currency))
-            if cur.rowcount == 0:
-                amount = 0-amount
-                cur.execute("INSERT INTO wallets (user_id, currency_code, currency_amount) VALUES (?, ?, ?)",
-                            (user_id, currency, amount))
-        return True
+                "UPDATE wallets SET currency_amount = currency_amount - ? "
+                "WHERE user_id = ? AND currency_code = ? AND currency_amount >= ?",
+                (amount, user_id, currency, amount))
+            # no row updated = no wallet for this currency, or not enough money in it
+            return cur.rowcount == 1
     except sqlite3.Error as e:
-        print("DB error in withdrawal_to_wallet:", e)
-        return False
+        print("DB error in withdrawal_from_wallet:", e)
+        return None
 
