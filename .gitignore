@@ -32,3 +32,6 @@ playwright/.cache/
 # Editors
 .vscode/
 *.swp
+
+# Build output
+dist/
