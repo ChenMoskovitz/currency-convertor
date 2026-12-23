@@ -75,7 +75,8 @@ def exchange_rates(main_currency: str):
     rates = {}
     for k in rates_dic:
         if k != main_currency:
-            rates[f"{main_currency} to {k}"] = rates_dic[main_currency]/rates_dic[k]
+            # same formula as /convert: 1 main_currency = (rate of k / rate of main_currency) k
+            rates[f"{main_currency} to {k}"] = rates_dic[k] / rates_dic[main_currency]
     return {"rates": rates}
 
 # add currency to the DB

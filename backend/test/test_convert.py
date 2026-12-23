@@ -11,6 +11,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_DIR))
 
 import os
+import pytest
 from fastapi.testclient import TestClient
 from backend.main import app
 
@@ -219,6 +220,7 @@ def test_add_currency():
         assert "detail" in data
 # rates
 def test_get_rates_valid():
+    ensure_currency(VALID_CURRENCY)
     response = client.get("/rates", params={"main_currency": VALID_CURRENCY})
     data = response.json()
 
@@ -548,3 +550,15 @@ def test_convert_in_wallet_unknown_user(adding_currency):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "User does not exist"
+
+def test_rates_match_convert():
+    # USD rate 1, EUR rate 0.9: 1 USD = 0.9 EUR
+    client.post("/add_currency", params={"currency": "USD", "rate": 1})
+    client.post("/add_currency", params={"currency": "EUR", "rate": 0.9})
+
+    converted = client.get("/convert", params={"from_currency": "USD", "to_currency": "EUR", "amount": 1}).json()
+    rates = client.get("/rates", params={"main_currency": "USD"}).json()["rates"]
+
+    assert converted["converted_amount"] == pytest.approx(0.9)
+    # /rates must give the same answer as /convert
+    assert rates["USD to EUR"] == pytest.approx(converted["converted_amount"])
