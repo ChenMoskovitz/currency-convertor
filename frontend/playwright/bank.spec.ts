@@ -18,7 +18,7 @@ test ('show rates', async ({page, request}) => {
     const otherCurrency = await createCurrency(request, 4);
     const bank = new Bank(page);
     await bank.showRates(mainCurrency)
-    await expect(page.getByTestId("show-rates-result")).toContainText(`${mainCurrency} to ${otherCurrency}: 0.5`);
+    await expect(page.getByTestId("show-rates-result")).toContainText(`${mainCurrency} to ${otherCurrency}: 2`);
 })
 test ('add currency', async ({page}) => {
     const code = uniqueCurrencyCode();

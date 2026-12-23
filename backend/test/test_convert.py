@@ -11,6 +11,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_DIR))
 
 import os
+import pytest
 from fastapi.testclient import TestClient
 from backend.main import app
 
@@ -219,6 +220,7 @@ def test_add_currency():
         assert "detail" in data
 # rates
 def test_get_rates_valid():
+    ensure_currency(VALID_CURRENCY)
     response = client.get("/rates", params={"main_currency": VALID_CURRENCY})
     data = response.json()
 
@@ -342,8 +344,13 @@ def test_deposit_invalid_user():
     assert data["detail"] == "User does not exist"
 
 # withdrawal
-def test_withdrawal_valid():
-    response = client.post("/withdrawal", params={"user_id": 1, "currency": VALID_CURRENCY, "amount": 100})
+def test_withdrawal_valid(adding_user, adding_currency):
+    user_id = adding_user
+    currency = adding_currency
+    deposit = client.post("/deposit", params={"user_id": user_id, "currency": currency, "amount": 100})
+    assert deposit.status_code == 200
+
+    response = client.post("/withdrawal", params={"user_id": user_id, "currency": currency, "amount": 100})
     data = response.json()
 
     assert response.status_code == 200
@@ -358,6 +365,43 @@ def test_withdrawal_invalid():
     assert response.status_code == 400
     assert isinstance(data, dict)
     assert "detail" in data
+
+def test_withdrawal_more_than_balance(adding_user, adding_currency):
+    user_id = adding_user
+    currency = adding_currency
+    deposit = client.post("/deposit", params={"user_id": user_id, "currency": currency, "amount": 100})
+    assert deposit.status_code == 200
+
+    response = client.post("/withdrawal", params={"user_id": user_id, "currency": currency, "amount": 150})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Insufficient funds"
+    # the balance must not change
+    wallet = client.get("/wallet", params={"user_id": user_id}).json()["wallet"]
+    assert wallet == [{"currency": currency, "amount": 100}]
+
+def test_withdrawal_from_empty_wallet(adding_user, adding_currency):
+    user_id = adding_user
+    currency = adding_currency
+
+    response = client.post("/withdrawal", params={"user_id": user_id, "currency": currency, "amount": 50})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Insufficient funds"
+    wallet = client.get("/wallet", params={"user_id": user_id}).json()["wallet"]
+    assert wallet == []
+
+def test_withdrawal_negative_amount(adding_user, adding_currency):
+    user_id = adding_user
+    currency = adding_currency
+
+    response = client.post("/withdrawal", params={"user_id": user_id, "currency": currency, "amount": -100})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid amount"
+    # a negative withdrawal must not add money
+    wallet = client.get("/wallet", params={"user_id": user_id}).json()["wallet"]
+    assert wallet == []
 # convert in wallet
 def test_convert_in_wallet_valid_valid(adding_user, adding_currency):
     # make shure the user and currency exists using the fixtures
@@ -452,3 +496,69 @@ def test_convert_in_wallet_invalid_invalid(adding_user):
     assert isinstance(data, dict)
     assert "detail" in data
 
+
+def test_convert_in_wallet_more_than_balance(adding_user, adding_currency):
+    user_id = adding_user
+    from_currency = adding_currency
+    to_currency = "BBB"
+    client.post("/add_currency", params={"currency": to_currency, "rate": 4})
+    deposit = client.post("/deposit", params={"user_id": user_id, "currency": from_currency, "amount": 100})
+    assert deposit.status_code == 200
+
+    response = client.post("/convert_in_wallet", params={
+        "user_id": user_id,
+        "from_currency": from_currency,
+        "to_currency": to_currency,
+        "amount": 1000
+    })
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Insufficient funds"
+    # nothing may change: no money taken, no money created
+    wallet = client.get("/wallet", params={"user_id": user_id}).json()["wallet"]
+    assert wallet == [{"currency": from_currency, "amount": 100}]
+
+def test_convert_in_wallet_from_empty_wallet(adding_user, adding_currency):
+    user_id = adding_user
+    from_currency = adding_currency
+    to_currency = "BBB"
+    client.post("/add_currency", params={"currency": to_currency, "rate": 4})
+
+    response = client.post("/convert_in_wallet", params={
+        "user_id": user_id,
+        "from_currency": from_currency,
+        "to_currency": to_currency,
+        "amount": 100
+    })
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Insufficient funds"
+    wallet = client.get("/wallet", params={"user_id": user_id}).json()["wallet"]
+    assert wallet == []
+
+def test_convert_in_wallet_unknown_user(adding_currency):
+    from_currency = adding_currency
+    to_currency = "BBB"
+    client.post("/add_currency", params={"currency": to_currency, "rate": 4})
+
+    response = client.post("/convert_in_wallet", params={
+        "user_id": 99999,
+        "from_currency": from_currency,
+        "to_currency": to_currency,
+        "amount": 100
+    })
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "User does not exist"
+
+def test_rates_match_convert():
+    # USD rate 1, EUR rate 0.9: 1 USD = 0.9 EUR
+    client.post("/add_currency", params={"currency": "USD", "rate": 1})
+    client.post("/add_currency", params={"currency": "EUR", "rate": 0.9})
+
+    converted = client.get("/convert", params={"from_currency": "USD", "to_currency": "EUR", "amount": 1}).json()
+    rates = client.get("/rates", params={"main_currency": "USD"}).json()["rates"]
+
+    assert converted["converted_amount"] == pytest.approx(0.9)
+    # /rates must give the same answer as /convert
+    assert rates["USD to EUR"] == pytest.approx(converted["converted_amount"])
