@@ -275,14 +275,19 @@ def convert_in_wallet(user_id: int, from_currency: str, to_currency: str, amount
     if to_currency not in currency_codes:
         raise HTTPException(status_code=400, detail="invalid to_currency")
 
-    # withdrawal the amount from from_currency from the wallet
-    db.withdrawal_from_wallet(DB_PATH, user_id, from_currency, amount)
+    if not db.user_exists(DB_PATH, user_id):
+        raise HTTPException(status_code=404, detail="User does not exist")
+
     # convert the from_currency to to_currency
     from_rate = db.get_rate(DB_PATH, from_currency)
     to_rate = db.get_rate(DB_PATH, to_currency)
     converted_amount = (to_rate / from_rate) * amount
-    # deposit the converted amount to to_currency
-    db.deposit_to_wallet(DB_PATH, user_id, to_currency, converted_amount)
+    # withdraw and deposit together: if the user doesn't have the money, nothing changes
+    converted = db.convert_in_wallet(DB_PATH, user_id, from_currency, to_currency, amount, converted_amount)
+    if converted is None:
+        raise HTTPException(status_code=500, detail="DB error")
+    if not converted:
+        raise HTTPException(status_code=400, detail="Insufficient funds")
     # return the get_wallet of this user
     return {
         "user_id": user_id,

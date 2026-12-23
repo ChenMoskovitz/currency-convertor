@@ -494,3 +494,57 @@ def test_convert_in_wallet_invalid_invalid(adding_user):
     assert isinstance(data, dict)
     assert "detail" in data
 
+
+def test_convert_in_wallet_more_than_balance(adding_user, adding_currency):
+    user_id = adding_user
+    from_currency = adding_currency
+    to_currency = "BBB"
+    client.post("/add_currency", params={"currency": to_currency, "rate": 4})
+    deposit = client.post("/deposit", params={"user_id": user_id, "currency": from_currency, "amount": 100})
+    assert deposit.status_code == 200
+
+    response = client.post("/convert_in_wallet", params={
+        "user_id": user_id,
+        "from_currency": from_currency,
+        "to_currency": to_currency,
+        "amount": 1000
+    })
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Insufficient funds"
+    # nothing may change: no money taken, no money created
+    wallet = client.get("/wallet", params={"user_id": user_id}).json()["wallet"]
+    assert wallet == [{"currency": from_currency, "amount": 100}]
+
+def test_convert_in_wallet_from_empty_wallet(adding_user, adding_currency):
+    user_id = adding_user
+    from_currency = adding_currency
+    to_currency = "BBB"
+    client.post("/add_currency", params={"currency": to_currency, "rate": 4})
+
+    response = client.post("/convert_in_wallet", params={
+        "user_id": user_id,
+        "from_currency": from_currency,
+        "to_currency": to_currency,
+        "amount": 100
+    })
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Insufficient funds"
+    wallet = client.get("/wallet", params={"user_id": user_id}).json()["wallet"]
+    assert wallet == []
+
+def test_convert_in_wallet_unknown_user(adding_currency):
+    from_currency = adding_currency
+    to_currency = "BBB"
+    client.post("/add_currency", params={"currency": to_currency, "rate": 4})
+
+    response = client.post("/convert_in_wallet", params={
+        "user_id": 99999,
+        "from_currency": from_currency,
+        "to_currency": to_currency,
+        "amount": 100
+    })
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "User does not exist"

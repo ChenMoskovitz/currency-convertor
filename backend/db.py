@@ -211,3 +211,32 @@ def withdrawal_from_wallet(db: str, user_id: int, currency: str, amount: float):
         print("DB error in withdrawal_from_wallet:", e)
         return None
 
+# convert inside a wallet: take amount from one currency and add converted_amount to another.
+# Both steps run in one transaction, so either both happen or neither does.
+def convert_in_wallet(db: str, user_id: int, from_currency: str, to_currency: str,
+                      amount: float, converted_amount: float):
+    try:
+        with sqlite3.connect(db) as conn:
+            conn.execute("PRAGMA foreign_keys = ON;")
+            cur = conn.cursor()
+            # withdraw only if there is enough money (same check as withdrawal_from_wallet)
+            cur.execute(
+                "UPDATE wallets SET currency_amount = currency_amount - ? "
+                "WHERE user_id = ? AND currency_code = ? AND currency_amount >= ?",
+                (amount, user_id, from_currency, amount))
+            if cur.rowcount != 1:
+                return False  # not enough money: nothing was changed
+            # deposit the converted amount (create the wallet row if needed)
+            cur.execute(
+                "UPDATE wallets SET currency_amount = currency_amount + ? WHERE user_id = ? AND currency_code = ?",
+                (converted_amount, user_id, to_currency))
+            if cur.rowcount == 0:
+                cur.execute(
+                    "INSERT INTO wallets (user_id, currency_code, currency_amount) VALUES (?, ?, ?)",
+                    (user_id, to_currency, converted_amount))
+        return True
+    except sqlite3.Error as e:
+        # the "with" block rolls the transaction back, so the withdrawal is undone too
+        print("DB error in convert_in_wallet:", e)
+        return None
+
