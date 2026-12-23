@@ -4,7 +4,7 @@ import {useState} from "react";
 export function Wallet() {
 
     // get wallet
-    const [wallet, setWallet] = useState<any[]>([]);
+    const [wallet, setWallet] = useState<{ currency: string; amount: number }[]>([]);
     const [loadingWallet, setLoadingWallet] = useState(true);
     const [walletUserId, setWalletUserId] = useState("");
     // deposit
@@ -15,7 +15,7 @@ export function Wallet() {
     const [loadingDeposit, setLoadingDeposit] = useState(true);
     const [depositUser, setDepositUser] = useState("");
     const [depositCurrency, setDepositCurrency] = useState("");
-    const [depositAmount, setDepositAmount] = useState(0);
+    const [depositAmount, setDepositAmount] = useState<number | string>(0);
     const [depositResult, setDepositResult] = useState<DepositResponse | null>(null);
     // withdrawal
     type WithdrawalResponse = {
@@ -24,7 +24,7 @@ export function Wallet() {
     const [loadingWithdrawal, setLoadingWithdrawal] = useState(true);
     const [withdrawalUser, setWithdrawalUser] = useState("");
     const [withdrawalCurrency, setWithdrawalCurrency] = useState("");
-    const [withdrawAmount, setWithdrawAmount] = useState(0);
+    const [withdrawAmount, setWithdrawAmount] = useState<number | string>(0);
     const [withdrawalResult, setWithdrawalResult] = useState<WithdrawalResponse | null>(null);
     // convert in wallet
     type ConvertInWalletResponse = {
@@ -35,7 +35,7 @@ export function Wallet() {
     const [convertInWalletUserId, setConvertInWalletUserId] = useState("");
     const [convertInWalletFromCurrency, setConvertInWalletFromCurrency] = useState("");
     const [convertInWalletToCurrency, setConvertInWalletToCurrency] = useState("");
-    const [convertInWalletAmount, setConvertInWalletAmount] = useState(0);
+    const [convertInWalletAmount, setConvertInWalletAmount] = useState<number | string>(0);
     const [concertInWalletResult, setConcertInWalletResult] = useState<ConvertInWalletResponse | null>(null);
     //CONVERT IN WALLET
     const handleFetchConvertInWallet = async () => {
@@ -179,7 +179,7 @@ export function Wallet() {
 
                                         <ul data-testid="deposit-results">
                                             {depositResult["user's wallet"].map(
-                                                ([walletId, userId, currency, amount]) => (
+                                                ([walletId, , currency, amount]) => (
                                                     <li key={walletId}>
                                                         {currency}: {amount}
                                                     </li>
@@ -233,7 +233,7 @@ export function Wallet() {
                                         <p>{withdrawalUser}</p>
                                         <ul data-testid="withdrawal-results">
                                             {withdrawalResult["user's wallet"].map(
-                                                ([walletId, userId, currency, amount]) => (
+                                                ([walletId, , currency, amount]) => (
                                                     <li key={walletId}>
                                                         {currency}: {amount}
                                                     </li>
@@ -289,7 +289,7 @@ export function Wallet() {
                                         <p>{convertInWalletUserId}</p>
                                         <ul>
                                             {concertInWalletResult["wallet"].map(
-                                                ([walletId, userId, currency, amount]) => (
+                                                ([walletId, , currency, amount]) => (
                                                     <li key={walletId}>
                                                         {currency}: {amount}
                                                     </li>

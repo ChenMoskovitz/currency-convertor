@@ -1,24 +1,31 @@
 import {addCurrency, convert, deleteCurrency, getAllCurrencies, rates, updateCurrency} from "../api.ts";
 import {useState} from "react";
 
+type CurrencyRow = [string, number];
+// response of add / update / delete currency
+type CurrenciesResponse = {
+    message?: string;
+    "All currencies": CurrencyRow[];
+};
+
 export function Bank(){
     //update currency
     const [loadingUpdateCurrencies, setLoadingUpdateCurrencies] = useState<boolean>(true)
     const [currencyToUpdate, setCurrencyToUpdate] = useState("");
     const [updatedRate, setUpdateRate] = useState(0)
-    const [updateCurrencyResults, setUpdateCurrencyResults] = useState<any[]>([]);
+    const [updateCurrencyResults, setUpdateCurrencyResults] = useState<CurrenciesResponse>({"All currencies": []});
     //delete currency
     const [loadingDeleteCurrency, setLoadingDeleteCurrency] = useState<boolean>(true);
     const [currencyToDelete, setCurrencyToDelete] = useState("");
-    const [deleteCurrencyResult, setDeleteCurrencyResult] = useState<any[]>([]);
+    const [deleteCurrencyResult, setDeleteCurrencyResult] = useState<CurrenciesResponse>({"All currencies": []});
     // get all currencies
-    const [currencies, setCurrencies] = useState<any[]>([]);
+    const [currencies, setCurrencies] = useState<CurrencyRow[]>([]);
     const [loadingCurrencies, setLoadingCurrencies] = useState(true);
     //add currency
     const [loadingAddCurrency, setLoadingAddCurrency] = useState(true);
     const [addCurrencyCode, setAddCurrencyCode] = useState("");
-    const [addCurrencyRate, setAddCurrencyRate] = useState(0);
-    const [AddCurrencyResult, setAddCurrencyResult] = useState<any[]>([]);
+    const [addCurrencyRate, setAddCurrencyRate] = useState<number | string>(0);
+    const [AddCurrencyResult, setAddCurrencyResult] = useState<CurrenciesResponse>({"All currencies": []});
     // convert
     type ConvertResponse = {
         "from currency": string;
@@ -30,7 +37,7 @@ export function Bank(){
     const [loadingConvert, setLoadingConvert] = useState(true);
     const [fromCurrency, setFromCurrency] = useState("");
     const [toCurrency, setToCurrency] = useState("");
-    const [amount, setAmount] = useState(0);
+    const [amount, setAmount] = useState<number | string>(0);
     // rates
     type RatesResponse = {
         rates: Record<string, number>;
@@ -63,7 +70,7 @@ export function Bank(){
             const data = await getAllCurrencies();
             setCurrencies(data.currencies);
         }
-        catch (error) {
+        catch {
             console.error("Error while fetching currency");
         }
         finally {

@@ -4,11 +4,12 @@ import {useState} from "react";
 export function User(){
 
     // get users by id
-    const [user, setUser] = useState<any[]>([]);
+    type UserResponse = { id?: number; first_name?: string; last_name?: string };
+    const [user, setUser] = useState<UserResponse>({});
     const [loadingUser, setLoadingUser] = useState(true);
     const [userId, setUserId] = useState("");
     // get all users
-    const [users, setUsers] = useState<any[]>([]);
+    const [users, setUsers] = useState<[number, string, string][]>([]);
     const [loadingUsers, setLoadingUsers] = useState(true);
     // add user
     type addUserResponse = {
