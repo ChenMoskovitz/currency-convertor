@@ -126,6 +126,7 @@ def get_rate(db: str, currency_code: str):
 
 # create a new user:
 def create_user(db: str, first_name: str, last_name: str):
+
     try:
         with sqlite3.connect(db) as conn:
             cur = conn.cursor()

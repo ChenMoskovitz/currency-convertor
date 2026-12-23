@@ -5,20 +5,22 @@ from numbers import Number
 import sys
 from pathlib import Path
 
-from test.tests.conftest import adding_user, adding_currency
+
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_DIR))
 
 import os
 from fastapi.testclient import TestClient
-from test.tests.test_db import init_test_db
-
-DB_PATH = init_test_db()
-os.environ["DB_PATH"] = "test/tests/test_db.db"
-from main import app
+from backend.main import app
 
 client = TestClient(app)
+
+# DB_PATH = init_test_db()
+# os.environ["DB_PATH"] = "tests/test_db.db"
+
+# from main import app
+# client = TestClient(app)
 
 VALID_CURRENCY = "TST"
 INVALID_CURRENCY = "INVAL"
@@ -60,16 +62,20 @@ def test_get_user():
     assert isinstance(data["last_name"], str)
 # add a user
 def test_add_user():
-    response = client.post("/add_user", params={"first_name": "test", "last_name":"test"})
+    first_name = "Testing"
+    last_name = "Test"
+    response = client.post("/add_user", params={"first_name": first_name, "last_name":last_name})
+
     data = response.json()
-
     assert response.status_code == 200
-    assert isinstance(data, dict)
 
+    assert isinstance(data, dict)
     assert "Message" in data
     assert "User Id" in data
     assert "First Name" in data
     assert "Last Name" in data
+    assert data["First Name"] == first_name
+    assert data["Last Name"] == last_name
     assert isinstance(data["Message"], str)
     assert isinstance(data["User Id"], int)
     assert isinstance(data["First Name"], str)
@@ -77,7 +83,7 @@ def test_add_user():
 
 # BANK
 # convert
-def test_get_convert_valid_to_valid():
+def test_get_convert_same_currency():
     # make shure the currency exists
     res = client.post("/add_currency", params={"currency": VALID_CURRENCY, "rate": 3})
     assert res.status_code in(200, 400)  # 400 if already exists
@@ -94,10 +100,45 @@ def test_get_convert_valid_to_valid():
     assert "to currency" in data
     assert "amount" in data
     assert "converted_amount" in data
+    assert data["converted_amount"] == 100
     assert isinstance(data["from currency"], str)
     assert isinstance(data["to currency"], str)
     assert isinstance(data["amount"], (int, float))
     assert isinstance(data["converted_amount"], (int, float))
+    assert data["from currency"] == VALID_CURRENCY
+    assert data["to currency"] == VALID_CURRENCY
+    assert data["amount"] == 100
+
+def test_get_convert_valid_to_valid():
+    added_currency_a = client.post("/add_currency", params={"currency": "AAA", "rate": 2})
+    assert added_currency_a.status_code in (200, 400)
+    added_currency_b = client.post("/add_currency", params={"currency": "BBB", "rate": 4})
+    assert added_currency_b.status_code in (200, 400)
+    response = client.get(
+        "/convert",
+        params={
+            "from_currency": "AAA",
+            "to_currency": "BBB",
+            "amount": 100,
+        },
+    )
+    data = response.json()
+    assert response.status_code == 200
+    assert data is not None
+    assert isinstance(data, dict)
+    assert "from currency" in data
+    assert "to currency" in data
+    assert "amount" in data
+    assert "converted_amount" in data
+    assert isinstance(data["from currency"], str)
+    assert isinstance(data["to currency"], str)
+    assert isinstance(data["amount"], (int, float))
+    assert isinstance(data["converted_amount"], (int, float))
+    assert data["from currency"] == "AAA"
+    assert data["to currency"] == "BBB"
+    assert data["amount"] == 100
+    assert data["converted_amount"] == 200
+
 
 def test_get_convert_invalid_to_valid():
     response = client.get("/convert",
@@ -164,8 +205,14 @@ def test_add_currency():
         assert isinstance(data["All currencies"], list)
         if data["All currencies"]:
             currency, rate = data["All currencies"][0]
-            isinstance(currency, str)
-            isinstance(rate, float)
+            assert isinstance(currency, str)
+            assert isinstance(rate, (int, float))
+        currencies = data["All currencies"]
+
+        assert any(
+            currency == currency_to_add
+            for currency, rate in currencies
+        )
     else:
         assert data is not None
         assert isinstance(data, dict)
@@ -245,8 +292,8 @@ def test_delete_currency_invalid():
 # WALLET
 # get wallet
 def test_get_wallet(adding_user):
-    user = adding_user
-    response = client.get("/wallet", params={"user_id": user})
+    user_id = adding_user
+    response = client.get("/wallet", params={"user_id": user_id})
     data = response.json()
 
     assert response.status_code == 200
@@ -273,13 +320,27 @@ def test_deposit_valid():
     assert "user's wallet" in data
     assert isinstance(data["user's wallet"], list)
 
-def test_deposit_invalid():
+def test_deposit_invalid_currency():
     response = client.post("/deposit", params={"user_id": 1, "currency": INVALID_CURRENCY, "amount": 100})
-    data = response.json()
 
+    data = response.json()
     assert response.status_code == 400
     assert isinstance(data, dict)
     assert "detail" in data
+
+def test_deposit_invalid_user():
+    # Make sure the currency exists
+    res = client.post("/add_currency", params={"currency": VALID_CURRENCY, "rate": 3})
+    assert res.status_code in (200, 400)
+
+    response = client.post("/deposit", params={"user_id": 99999, "currency": VALID_CURRENCY, "amount": 100})
+
+    data = response.json()
+    assert response.status_code == 404
+    assert isinstance(data, dict)
+    assert "detail" in data
+    assert data["detail"] == "User does not exist"
+
 # withdrawal
 def test_withdrawal_valid():
     response = client.post("/withdrawal", params={"user_id": 1, "currency": VALID_CURRENCY, "amount": 100})
@@ -300,18 +361,20 @@ def test_withdrawal_invalid():
 # convert in wallet
 def test_convert_in_wallet_valid_valid(adding_user, adding_currency):
     # make shure the user and currency exists using the fixtures
-    user = adding_user
-    currency = adding_currency
+    user_id = adding_user
+    currency_id = adding_currency
     # adding currency b:
-    b = client.post("/add_currency", params={"currency": "VALID_CURRENCY_B", "rate": 4})
-    assert b.status_code in (200, 400)
+    add_currency_response = client.post("/add_currency", params={"currency": "VALID_CURRENCY_B", "rate": 4})
+    # Ensure destination currency exists.
+    # 200 = created, 400 = already exists.
+    assert add_currency_response.status_code in (200, 400)
     # deposit some funds to convert
-    deposit = client.post("/deposit", params={"user_id": user, "currency": currency, "amount": 500})
+    deposit = client.post("/deposit", params={"user_id": user_id, "currency": currency_id, "amount": 500})
     assert deposit.status_code == 200
 
     response = client.post("/convert_in_wallet",
-               params={"user_id": user,
-                       "from_currency": currency,
+               params={"user_id": user_id,
+                       "from_currency": currency_id,
                        "to_currency": "VALID_CURRENCY_B",
                        "amount": 100})
     data = response.json()
@@ -321,23 +384,27 @@ def test_convert_in_wallet_valid_valid(adding_user, adding_currency):
     assert "user_id" in data
     assert "wallet" in data
     assert isinstance(data["wallet"], list)
+    assert any(
+        wallet[2] == "VALID_CURRENCY_B"
+        for wallet in data["wallet"]
+    )
 
 def test_convert_in_wallet_valid_different_valid(adding_user, adding_currency):
     VALID_CURRENCY_B = "BBB"
     # ensure user exists
-    user = adding_user
+    user_id = adding_user
     # ensure currencies exist
     currency_a = adding_currency
     client.post("/add_currency", params={"currency": VALID_CURRENCY_B, "rate": 4})
     # deposit first currency
     client.post("/deposit", params={
-        "user_id": user,
+        "user_id": user_id,
         "currency": currency_a,
         "amount": 100
     })
     # convert in wallet
     response = client.post("/convert_in_wallet", params={
-        "user_id": user,
+        "user_id": user_id,
         "from_currency": currency_a,
         "to_currency": VALID_CURRENCY_B,
         "amount": 50
@@ -345,10 +412,10 @@ def test_convert_in_wallet_valid_different_valid(adding_user, adding_currency):
     assert response.status_code == 200
 
 def test_convert_in_wallet_invalid_valid(adding_user, adding_currency):
-    user = adding_user
+    user_id = adding_user
     currency_b = adding_currency
     response = client.post("/convert_in_wallet",
-                           params={"user_id": user,
+                           params={"user_id": user_id,
                                    "from_currency": INVALID_CURRENCY,
                                    "to_currency": currency_b,
                                    "amount": 100})
@@ -359,10 +426,10 @@ def test_convert_in_wallet_invalid_valid(adding_user, adding_currency):
     assert "detail" in data
 
 def test_convert_in_wallet_valid_invalid(adding_user, adding_currency):
-    user = adding_user
+    user_id = adding_user
     currency_a = adding_currency
     response = client.post("/convert_in_wallet",
-                           params={"user_id": user,
+                           params={"user_id": user_id,
                                    "from_currency": currency_a,
                                    "to_currency": INVALID_CURRENCY,
                                    "amount": 100})
@@ -373,9 +440,9 @@ def test_convert_in_wallet_valid_invalid(adding_user, adding_currency):
     assert "detail" in data
 
 def test_convert_in_wallet_invalid_invalid(adding_user):
-    user = adding_user
+    user_id = adding_user
     response = client.post("/convert_in_wallet",
-                           params={"user_id": user,
+                           params={"user_id": user_id,
                                    "from_currency": INVALID_CURRENCY,
                                    "to_currency": INVALID_CURRENCY,
                                    "amount": 100})

@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-import db
+from backend import db
 import os
 
 app = FastAPI()
@@ -15,6 +15,7 @@ app.add_middleware(
 
 
 DB_PATH = os.getenv("DB_PATH", "currencies.db")
+
 
 # convert one currency to another one
 @app.get("/convert", tags=["bank"])
