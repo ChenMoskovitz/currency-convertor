@@ -24,12 +24,12 @@ FastAPI + SQLite backend, React + TypeScript frontend, tested with pytest and Pl
 backend/
   main.py                 # FastAPI app and endpoints
   db.py                   # SQLite schema and queries (currencies, users, wallets)
-  routes/, services/      # conversion logic
-  test/                   # pytest tests and fixtures
+  requirements.txt        # pinned Python dependencies
+  test/                   # pytest tests, fixtures and test database setup
 frontend/
+  src/api.ts              # functions that call the backend API
   src/components/         # Bank, User and Wallet screens
-  src/hooks/              # API calls per feature
-  playwright/             # Playwright tests and page objects
+  playwright/             # Playwright UI and API tests, page objects, test-data helpers
 ```
 
 ## API endpoints
