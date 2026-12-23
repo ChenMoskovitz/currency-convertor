@@ -1,24 +1,27 @@
-import {expect, Page, test} from '@playwright/test'
+import {expect, test} from '@playwright/test'
 import {User} from "./userPage";
+import {createUser} from "./testData";
 
 
 // SETUP (open page for every test)
 test.beforeEach(async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
 });
 
-test ('show users', async ({page}) => {
+test ('show users', async ({page, request}) => {
+    const {lastName} = await createUser(request);
     const user = new User(page);
     await user.clickShowUser()
-    await expect(page.getByTestId("users-list")).toBeVisible();
+    await expect(page.getByTestId("users-list")).toContainText(lastName);
 })
 test ('add user', async ({page}) => {
     const user = new User(page);
     await user.addUser("test", "user")
-    await expect(page.getByTestId("new-user")).toBeVisible();
+    await expect(page.getByTestId("new-user")).toContainText("new user added");
 })
-test ('show user', async ({page}) => {
+test ('show user', async ({page, request}) => {
+    const {id, lastName} = await createUser(request);
     const user = new User(page);
-    await user.showUser("1")
-    await expect(page.getByTestId("user")).toBeVisible();
+    await user.showUser(id)
+    await expect(page.getByTestId("user")).toContainText(lastName);
 })
