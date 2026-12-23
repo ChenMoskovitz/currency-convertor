@@ -46,9 +46,9 @@ Interactive API docs are available at `http://localhost:8000/docs` when the back
 
 **Backend**
 ```bash
-cd backend
-pip install fastapi uvicorn pytest httpx
-uvicorn main:app --reload
+# from the repo root
+pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload   # http://localhost:8000, creates backend/currencies.db on first start
 ```
 
 **Frontend**
@@ -61,13 +61,15 @@ npm run dev        # http://localhost:5173
 ## Tests
 
 ```bash
-# Backend — 25 pytest tests covering conversion, validation, users and wallets
+# Backend — 27 pytest tests covering conversion, validation, users and wallets
 cd backend
 pytest
 
-# Playwright API tests for bank, users and wallets (backend must be running)
+# Playwright UI and API tests for bank, users and wallets
+# (backend and frontend dev server must be running)
 cd frontend
-npx playwright test
+npx playwright install chromium   # first time only
+npm run test:e2e
 ```
 
-Tests use an isolated SQLite database that is recreated on each run, so they don't touch real data.
+The pytest tests use an isolated SQLite database that is recreated on each run, so they don't touch real data.
