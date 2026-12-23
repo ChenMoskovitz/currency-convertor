@@ -13,9 +13,9 @@ export function User(){
     // add user
     type addUserResponse = {
         Message: string;
-        "User_id": number;
-        "First_name": string;
-        "Last_name": string;
+        "User Id": number;
+        "First Name": string;
+        "Last Name": string;
     };
     const [loadingAddUser, setLoadingAddUser] = useState(true);
     const [firstName, setFirstName] = useState("");
@@ -62,6 +62,7 @@ export function User(){
         }
         catch (error) {
             console.error("Error while adding user", error);
+            setNewUser(null);
         }
         finally {
             setLoadingAddUser(false);
@@ -121,12 +122,12 @@ export function User(){
                                 newUser? (
                                     <div data-testid="new-user">
                                         <p>message: {newUser.Message}</p>
-                                        <p>user id: {newUser.User_id}</p>
-                                        <p>first name: {newUser.First_name}</p>
-                                        <p>last name: {newUser.Last_name}</p>
+                                        <p>user id: {newUser["User Id"]}</p>
+                                        <p>first name: {newUser["First Name"]}</p>
+                                        <p>last name: {newUser["Last Name"]}</p>
                                     </div>
                                 ) : (
-                                    <p> Errorjghjghjhgjgh </p>
+                                    <p>Could not add user</p>
                                 )
                             )}
                         </div>

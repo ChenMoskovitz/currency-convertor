@@ -17,7 +17,10 @@ test ('show users', async ({page, request}) => {
 test ('add user', async ({page}) => {
     const user = new User(page);
     await user.addUser("test", "user")
-    await expect(page.getByTestId("new-user")).toContainText("new user added");
+    const newUser = page.getByTestId("new-user");
+    await expect(newUser).toContainText("new user added");
+    await expect(newUser).toContainText("first name: Test");
+    await expect(newUser).toContainText("last name: User");
 })
 test ('show user', async ({page, request}) => {
     const {id, lastName} = await createUser(request);
